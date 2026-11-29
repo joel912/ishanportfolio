@@ -1000,6 +1000,7 @@ h1 em{font:italic 400 1.08em/.9 'Instrument Serif',serif;letter-spacing:0}
     <a href="#" data-g="about">About</a>
     <a href="#" data-g="process">Process</a>
     <a href="#" data-g="contact">Contact</a>
+    <a href="visitors.html">Visitors</a>
   </div>
   <div class="talk-wrap">
     <button class="key light talk-toggle" id="talkToggle" type="button" aria-expanded="false" aria-controls="talkPanel">Let's Talk ↗<i>@</i></button>
@@ -1841,7 +1842,7 @@ document.addEventListener('click',closeTalk);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeTalk()});
 
 /* nav bursts: only that section's slips, first one in the card */
-document.querySelectorAll('.links a').forEach(a=>a.addEventListener('click',e=>{
+document.querySelectorAll('.links a[data-g]').forEach(a=>a.addEventListener('click',e=>{
   e.preventDefault();
   const list=BIG.filter(k=>k.g===a.dataset.g);
   list.forEach((k,i)=>setTimeout(()=>fire(k),i*95));

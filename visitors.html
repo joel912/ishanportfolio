@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#fafafa">
+  <title>Visitors — Ishaan Arora</title>
+  <meta name="description" content="A live count of visitors to Ishaan Arora's portfolio.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+  <link href="https://api.fontshare.com/v2/css?f[]=clash-display@600&f[]=cabinet-grotesk@400,500,700,800,900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: only light;
+      --ink: #111111;
+      --white: #ffffff;
+      --muted: #55555c;
+      --paper: #fafafa;
+      --line: #e4e4e7;
+      --accent: #ff3a40;
+      --counter-edge: rgba(255, 255, 255, .18);
+      --counter-shadow: rgba(17, 17, 17, .08);
+      --display: 'Clash Display', 'Cabinet Grotesk', sans-serif;
+      --body: 'Cabinet Grotesk', system-ui, sans-serif;
+      --serif: 'Instrument Serif', Georgia, serif;
+      --gutter: clamp(20px, 5vw, 72px);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      min-height: 100%;
+      overflow-x: clip;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--body);
+    }
+
+    body { min-height: 100svh; }
+    a { color: inherit; }
+    a:focus-visible { outline: 2px solid var(--accent); outline-offset: 5px; }
+
+    .page {
+      width: min(100% - var(--gutter) * 2, 1280px);
+      min-height: 100svh;
+      margin-inline: auto;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+    }
+
+    .topbar, .bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding-block: 28px;
+    }
+
+    .wordmark {
+      font: italic 400 34px/1 var(--serif);
+      text-decoration: none;
+    }
+
+    .back {
+      font-size: 15px;
+      font-weight: 700;
+      text-decoration-color: var(--line);
+      text-underline-offset: 5px;
+      transition: text-decoration-color .18s ease;
+    }
+
+    .back:hover { text-decoration-color: var(--accent); }
+
+    main {
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      padding: 48px 0 72px;
+      text-align: center;
+    }
+
+    h1 {
+      max-width: 760px;
+      min-width: 0;
+      margin: 0;
+      font: 600 clamp(52px, 10vw, 132px)/.92 var(--display);
+      letter-spacing: -.055em;
+      overflow-wrap: break-word;
+    }
+
+    h1 em {
+      color: var(--accent);
+      font: italic 400 1.04em/.9 var(--serif);
+      letter-spacing: -.02em;
+    }
+
+    .intro {
+      max-width: 430px;
+      margin: 24px auto 42px;
+      color: var(--muted);
+      font-size: clamp(16px, 2vw, 19px);
+      line-height: 1.5;
+    }
+
+    .counter {
+      display: inline-flex;
+      max-width: 100%;
+      align-items: center;
+      padding: 10px 10px 10px 18px;
+      border: 1px solid var(--counter-edge);
+      border-radius: 18px;
+      background: var(--ink);
+      box-shadow: 0 14px 36px var(--counter-shadow);
+    }
+
+    .counter-label {
+      position: relative;
+      z-index: 1;
+      white-space: nowrap;
+      color: var(--white);
+      font: 500 clamp(36px, 5vw, 50px)/1 var(--body);
+      letter-spacing: -.035em;
+    }
+
+    .counter img {
+      display: block;
+      width: auto;
+      max-width: none;
+      height: 64px;
+      margin-left: -35px;
+      clip-path: inset(0 0 0 43px round 0 10px 10px 0);
+    }
+
+    .bottom {
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    @media (max-width: 520px) {
+      .topbar, .bottom { padding-block: 20px; }
+      .wordmark { font-size: 30px; }
+      main { padding-block: 36px 52px; }
+      .intro { margin-block: 18px 30px; }
+      .counter-label { font-size: clamp(34px, 10vw, 42px); }
+      .counter { padding: 8px 8px 8px 12px; }
+      .counter img { height: 58px; margin-left: -31px; clip-path: inset(0 0 0 39px round 0 9px 9px 0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <a class="wordmark" href="index.html" aria-label="Ishaan Arora, home">ishaan</a>
+      <a class="back" href="index.html">Back to portfolio</a>
+    </header>
+
+    <main>
+      <h1>Good to have <em>you here.</em></h1>
+      <p class="intro">A live count of visits to my portfolio. Thanks for stopping by.</p>
+      <div class="counter" aria-label="Live portfolio visitor count">
+        <span class="counter-label">Visitors</span>
+        <img
+          src="https://visitor-badge.laobi.icu/badge?page_id=joel912.ishanportfolio&amp;left_text=%20&amp;left_color=%23111111&amp;right_color=%23ff3a40&amp;height=64&amp;radius=0"
+          alt="Live visitor total"
+          referrerpolicy="no-referrer">
+      </div>
+    </main>
+
+    <footer class="bottom">
+      <span>Ishaan Arora</span>
+      <span>Video editor</span>
+    </footer>
+  </div>
+</body>
+</html>
