@@ -105,6 +105,12 @@ h1 em{font:italic 400 1.08em/.9 'Instrument Serif',serif;letter-spacing:0}
  .sub{font-size:16px}
  #card{right:14px;bottom:14px}
 }
+@media(max-width:380px){
+ .links{gap:clamp(10px,3.8vw,14px)}
+ .links a{font-size:14px}
+ .label{display:flex;width:100%;flex-wrap:wrap;row-gap:7px}
+ .label .visitor-count{flex:0 0 calc(100% - 18px);margin-left:18px}
+}
 @media(prefers-reduced-motion:reduce){.key,.slip .in,#card{transition-duration:.01ms}}
 .sunset-sky{position:fixed;inset:0;z-index:0;display:block;width:100%;height:100%;pointer-events:none}
 </style>
@@ -992,6 +998,9 @@ h1 em{font:italic 400 1.08em/.9 'Instrument Serif',serif;letter-spacing:0}
       #legacy-portfolio .services-grid { grid-template-columns: 1fr !important; gap: 14px; }
       #legacy-portfolio footer { padding: 28px 18px; }
       #legacy-portfolio .footer-links { flex-wrap: wrap; gap: 16px; }
+      #legacy-portfolio .section-head { flex-direction: column; align-items: flex-start; gap: 8px; padding-bottom: 16px; margin-bottom: 36px; }
+      #legacy-portfolio .section-head-rule { display: none; }
+      #legacy-portfolio .section-head-title { max-width: 100%; font-size: clamp(34px, 11vw, 52px); overflow-wrap: break-word; }
     }
 
     #legacy-portfolio nav.topnav {
@@ -2011,9 +2020,129 @@ setTimeout(()=>{let n=0;const id=setInterval(()=>{fire();if(++n>=20)clearInterva
     return `rgb(${color[0]} ${color[1]} ${color[2]})`;
   }
 
+  function rgbaString(color, alpha) {
+    return `rgba(${color.join(',')}, ${alpha})`;
+  }
+
   function smoothstep(start, end, value) {
     const amount = clamp((value - start) / (end - start), 0, 1);
     return amount * amount * (3 - 2 * amount);
+  }
+
+  function drawLandscape(horizon, sunsetGlow) {
+    const nightAmount = smoothstep(0.28, 0.52, currentProgress);
+    const farColor = mixColor([174, 123, 131], [36, 47, 68], nightAmount);
+    const middleColor = mixColor([139, 91, 101], [23, 35, 54], nightAmount);
+    const nearColor = mixColor([91, 67, 78], [11, 21, 36], nightAmount);
+
+    function drawRidge(points, color) {
+      const gradient = context.createLinearGradient(0, horizon - height * 0.24, 0, height);
+      gradient.addColorStop(0, rgbaString(color, 0.82));
+      gradient.addColorStop(1, rgbaString(color, 1));
+      context.beginPath();
+      context.moveTo(width * points[0][0], horizon + height * points[0][1]);
+      for (let index = 1; index < points.length - 1; index += 1) {
+        const [x, y] = points[index];
+        const [nextX, nextY] = points[index + 1];
+        context.quadraticCurveTo(
+          width * x,
+          horizon + height * y,
+          width * (x + nextX) / 2,
+          horizon + height * (y + nextY) / 2
+        );
+      }
+      const lastPoint = points[points.length - 1];
+      context.lineTo(width * lastPoint[0], horizon + height * lastPoint[1]);
+      context.lineTo(width, height);
+      context.lineTo(0, height);
+      context.closePath();
+      context.fillStyle = gradient;
+      context.fill();
+    }
+
+    drawRidge([
+      [0, 0.12], [0.12, 0.08], [0.23, 0.1], [0.34, -0.02], [0.45, 0.08],
+      [0.57, 0.01], [0.7, 0.09], [0.84, -0.075], [0.94, 0.07], [1, 0.11]
+    ], farColor);
+    drawRidge([
+      [0, 0.2], [0.12, 0.13], [0.23, 0.19], [0.35, 0.1], [0.47, 0.17],
+      [0.59, 0.07], [0.71, 0.16], [0.83, 0.09], [0.93, 0.16], [1, 0.08]
+    ], middleColor);
+
+    const foothillGradient = context.createLinearGradient(0, horizon + height * 0.14, 0, height);
+    foothillGradient.addColorStop(0, rgbaString(nearColor, 0.9));
+    foothillGradient.addColorStop(1, rgbaString(nearColor, 1));
+    context.fillStyle = foothillGradient;
+    context.beginPath();
+    context.moveTo(0, horizon + height * 0.2);
+    context.lineTo(0, height);
+    context.lineTo(width * 0.4, height);
+    context.bezierCurveTo(width * 0.32, height * 0.92, width * 0.26, height * 0.82, width * 0.15, height * 0.76);
+    context.bezierCurveTo(width * 0.09, height * 0.72, width * 0.04, height * 0.69, 0, height * 0.66);
+    context.closePath();
+    context.fill();
+    context.beginPath();
+    context.moveTo(width, horizon + height * 0.18);
+    context.lineTo(width, height);
+    context.lineTo(width * 0.67, height);
+    context.bezierCurveTo(width * 0.74, height * 0.92, width * 0.79, height * 0.82, width * 0.9, height * 0.75);
+    context.bezierCurveTo(width * 0.95, height * 0.71, width * 0.98, height * 0.68, width, height * 0.65);
+    context.closePath();
+    context.fill();
+
+    context.beginPath();
+    context.moveTo(width * 0.575, horizon + height * 0.015);
+    context.bezierCurveTo(width * 0.56, height * 0.62, width * 0.47, height * 0.68, width * 0.51, height * 0.75);
+    context.bezierCurveTo(width * 0.56, height * 0.84, width * 0.49, height * 0.93, width * 0.41, height * 1.04);
+    context.lineTo(width * 0.63, height * 1.04);
+    context.bezierCurveTo(width * 0.57, height * 0.93, width * 0.67, height * 0.84, width * 0.62, height * 0.75);
+    context.bezierCurveTo(width * 0.56, height * 0.68, width * 0.68, height * 0.61, width * 0.62, horizon + height * 0.015);
+    context.closePath();
+    const water = context.createLinearGradient(0, horizon, 0, height);
+    water.addColorStop(0, rgbaString(mixColor([221, 154, 145], [62, 67, 91], nightAmount), 0.9));
+    water.addColorStop(0.4, rgbaString(mixColor([106, 130, 145], [34, 52, 75], nightAmount), 0.96));
+    water.addColorStop(1, rgbaString(mixColor([41, 77, 95], [9, 24, 42], nightAmount), 1));
+    context.fillStyle = water;
+    context.fill();
+    context.save();
+    context.clip();
+
+    const reflection = mixColor([255, 210, 178], [133, 153, 182], nightAmount);
+    const glimmer = context.createLinearGradient(0, horizon, 0, height);
+    glimmer.addColorStop(0, rgbaString(reflection, 0.2 * (1 - nightAmount) + 0.035));
+    glimmer.addColorStop(0.48, rgbaString(reflection, 0.11 * (1 - nightAmount) + 0.025));
+    glimmer.addColorStop(1, rgbaString(reflection, 0));
+    context.beginPath();
+    context.moveTo(width * 0.6, horizon + height * 0.025);
+    context.bezierCurveTo(width * 0.59, height * 0.63, width * 0.53, height * 0.69, width * 0.56, height * 0.76);
+    context.bezierCurveTo(width * 0.59, height * 0.85, width * 0.54, height * 0.93, width * 0.52, height);
+    context.strokeStyle = glimmer;
+    context.lineWidth = width * 0.022;
+    context.lineCap = 'round';
+    context.stroke();
+
+    for (let index = 0; index < 12; index += 1) {
+      const progress = 0.08 + index * 0.055;
+      const y = horizon + height * progress;
+      const centerX = width * (0.59 - 0.08 * Math.sin(progress * 7));
+      const halfWidth = width * (0.004 + progress * 0.05) * (index % 3 === 0 ? 1.35 : 1);
+      context.beginPath();
+      context.moveTo(centerX - halfWidth, y);
+      context.quadraticCurveTo(centerX, y + height * 0.006, centerX + halfWidth, y);
+      context.strokeStyle = rgbaString(reflection, 0.06 + sunsetGlow * 0.14);
+      context.lineWidth = 1 + progress * 3;
+      context.stroke();
+    }
+    context.restore();
+
+    const mistColor = mixColor([250, 244, 238], [19, 26, 43], nightAmount);
+    const mist = context.createLinearGradient(0, horizon - height * 0.04, 0, height);
+    mist.addColorStop(0, rgbaString(mistColor, 0.02));
+    mist.addColorStop(0.28, rgbaString(mistColor, 0.2));
+    mist.addColorStop(0.66, rgbaString(mistColor, 0.5));
+    mist.addColorStop(1, rgbaString(mistColor, 0.74));
+    context.fillStyle = mist;
+    context.fillRect(0, horizon - height * 0.04, width, height);
   }
 
   function resizeSky() {
@@ -2105,6 +2234,7 @@ setTimeout(()=>{let n=0;const id=setInterval(()=>{fire();if(++n>=20)clearInterva
     context.strokeStyle = horizonLine;
     context.lineWidth = 1.5;
     context.stroke();
+    drawLandscape(horizon, sunsetGlow);
 
     const starVisibility = smoothstep(0.72, 0.98, currentProgress) * 0.58;
     if (starVisibility > 0) {
