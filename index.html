@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
 <link href="https://api.fontshare.com/v2/css?f[]=clash-display@600&f[]=cabinet-grotesk@400,500,700,800,900&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:only light;--ink:#111;--mute:#55555c;--bg:#FAFAFA;--pad:48px}
+:root{color-scheme:only light;--ink:#111;--mute:#55555c;--bg:#FAFAFA;--pad:48px;--line:rgba(17,17,17,.12);--navbg:rgba(250,250,250,.72)}
 *{margin:0;padding:0;box-sizing:border-box}
 html{color-scheme:only light;background:#FAFAFA!important}
 html,body{background:var(--bg)!important;color:var(--ink)!important;font-family:'Cabinet Grotesk',system-ui,sans-serif;overflow-x:clip;forced-color-adjust:none}
@@ -112,7 +112,7 @@ h1 em{font:italic 400 1.08em/.9 'Instrument Serif',serif;letter-spacing:0}
  .label .visitor-count{flex:0 0 calc(100% - 18px);margin-left:18px}
 }
 @media(prefers-reduced-motion:reduce){.key,.slip .in,#card{transition-duration:.01ms}}
-.sunset-sky{position:fixed;inset:0;z-index:0;display:block;width:100%;height:100%;pointer-events:none}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
 </style>
 <style id="legacy-portfolio-styles">
 
@@ -1119,7 +1119,7 @@ h1 em{font:italic 400 1.08em/.9 'Instrument Serif',serif;letter-spacing:0}
 </style>
 </head>
 <body>
-<canvas class="sunset-sky" id="sunsetSky" aria-hidden="true"></canvas>
+<canvas id="sky" aria-hidden="true"></canvas>
 
 <nav>
   <a class="logo" href="#" aria-label="Ishaan Arora"><img src="logo.png" alt="Ishaan" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'ishaan'}))"></a>
@@ -1992,283 +1992,206 @@ setTimeout(()=>{let n=0;const id=setInterval(()=>{fire();if(++n>=20)clearInterva
 })();
 </script>
 <script>
-(() => {
-  const sky = document.getElementById('sunsetSky');
-  const context = sky.getContext('2d', { alpha: false });
-  const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const day = [[250, 250, 249], [255, 231, 217], [248, 246, 244]];
-  const dusk = [[236, 147, 127], [248, 122, 91], [83, 55, 82]];
-  const night = [[20, 24, 39], [48, 37, 57], [15, 19, 31]];
-  const stars = Array.from({ length: 38 }, (_, index) => ({
-    x: (index * 0.61803398875) % 1,
-    y: (index * 0.38196601125) % 0.68,
-    radius: 0.5 + (index % 3) * 0.35
-  }));
-  let width = 0;
-  let height = 0;
-  let targetProgress = 0;
-  let currentProgress = 0;
-  let frame = 0;
+/* ===== SUNSET SCROLL: sun sets behind mountains, river catches the light, page turns to night ===== */
+(function(){
+  const c=document.getElementById('sky'),x=c.getContext('2d'),root=document.documentElement;
+  const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W,H,cur=0,t=0,last=performance.now(),lastN=-1;
+  function size(){const d=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
+  size();addEventListener('resize',size);
 
-  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  const mix=(a,b,f)=>a.map((v,i)=>v+(b[i]-v)*f);
+  const sm=(a,b,v)=>{v=Math.min(1,Math.max(0,(v-a)/(b-a)));return v*v*(3-2*v)};
+  const rgb=(a,al)=>'rgba('+a.map(Math.round).join(',')+','+(al==null?1:al)+')';
+  const KS=[[0,[250,250,250],[250,250,250]],[.15,[255,245,235],[255,226,190]],[.40,[255,160,120],[255,138,42]],
+            [.55,[90,60,180],[255,110,150]],[.68,[30,25,80],[120,50,110]],[.80,[10,12,32],[28,24,64]],[1,[8,10,26],[16,18,44]]];
+  function sky(p){
+    for(let i=0;i<KS.length-1;i++){
+      if(p<=KS[i+1][0]){const f=(p-KS[i][0])/(KS[i+1][0]-KS[i][0]);return[mix(KS[i][1],KS[i+1][1],f),mix(KS[i][2],KS[i+1][2],f)]}
+    }
+    return[KS[KS.length-1][1],KS[KS.length-1][2]];
+  }
+  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+  const stars=Array.from({length:130},()=>({x:rnd(),y:rnd()*.7,r:.4+rnd()*1.3,ph:rnd()*6.28,sp:.8+rnd()*2}));
+  const clouds=Array.from({length:6},(_,i)=>({x:rnd(),y:.07+rnd()*.3,s:.7+rnd()*.9,v:.4+rnd()*.8}));
+  const birds=Array.from({length:5},()=>({x:rnd(),y:rnd(),v:.8+rnd()*.8,ph:rnd()*6.28,f:.6+rnd()*.6}));
+  const flies=Array.from({length:30},()=>({x:rnd(),y:.8+rnd()*.19,ph:rnd()*6.28,sp:.5+rnd()*1.2}));
 
-  function mixColor(from, to, amount) {
-    return from.map((channel, index) => Math.round(channel + (to[index] - channel) * amount));
+  function glow(cx,cy,r,col,a){
+    const g=x.createRadialGradient(cx,cy,0,cx,cy,r);
+    g.addColorStop(0,rgb(col,a));g.addColorStop(1,rgb(col,0));
+    x.fillStyle=g;x.beginPath();x.arc(cx,cy,r,0,6.2832);x.fill();
+  }
+  const ridge=(u,b,a,k1,k2,p1,p2)=>b-a*(.62*(1-Math.abs(Math.sin(u*k1+p1)))+.38*(1-Math.abs(Math.sin(u*k2+p2))));
+  function pine(px,yb,h,col){
+    x.fillStyle=rgb(col);x.beginPath();
+    for(let i=0;i<3;i++){const y=yb-h*.18-i*h*.27,w=h*.3*(1-i*.2);x.moveTo(px-w,y);x.lineTo(px,y-h*.42);x.lineTo(px+w,y)}
+    x.closePath();x.fill();x.fillRect(px-h*.025,yb-h*.18,h*.05,h*.2);
+  }
+  function cloud(cx,cy,s,col,a){
+    x.fillStyle=rgb(col,a);x.beginPath();
+    x.ellipse(cx,cy,60*s,16*s,0,0,6.2832);x.ellipse(cx-28*s,cy-10*s,26*s,18*s,0,0,6.2832);
+    x.ellipse(cx+10*s,cy-18*s,30*s,22*s,0,0,6.2832);x.ellipse(cx+38*s,cy-6*s,22*s,14*s,0,0,6.2832);x.fill();
   }
 
-  function colorString(color) {
-    return `rgb(${color[0]} ${color[1]} ${color[2]})`;
-  }
+  /* mountain layers: far, mid, near (b = base, a = height, as fractions of the screen) */
+  const LY=[
+    {b:.78,a:.30,k1:.0030,k2:.0072,p1:1,p2:2,f:.30,off:12,snow:1},
+    {b:.83,a:.20,k1:.0046,k2:.0108,p1:3,p2:.5,f:.50,off:28,snow:1},
+    {b:.87,a:.10,k1:.0062,k2:.0140,p1:.2,p2:4,f:.70,off:55,trees:1}
+  ];
 
-  function rgbaString(color, alpha) {
-    return `rgba(${color.join(',')}, ${alpha})`;
-  }
+  function frame(now){
+    const dt=Math.min(50,now-last);last=now;if(!RM)t+=dt*.001;
+    const max=Math.max(1,root.scrollHeight-H),target=Math.min(1,Math.max(0,scrollY/max));
+    cur+=(target-cur)*(RM?1:.1);
+    const p=cur;
+    x.clearRect(0,0,W,H);
 
-  function smoothstep(start, end, value) {
-    const amount = clamp((value - start) / (end - start), 0, 1);
-    return amount * amount * (3 - 2 * amount);
-  }
+    /* text + borders flip to light as night falls */
+    const n=sm(.56,.68,p);
+    document.body.classList.toggle('is-night',n>=.5);
+    if(Math.abs(n-lastN)>.003||lastN<0){
+      lastN=n;
+      const ink=mix([17,17,17],[245,245,247],n),mute=mix([85,85,92],[185,185,200],n),nb=mix([250,250,250],[14,16,36],n);
+      root.style.setProperty('--ink',rgb(ink));
+      root.style.setProperty('--mute',rgb(mute));
+      root.style.setProperty('--line',rgb(ink,.16));
+      root.style.setProperty('--navbg',rgb(nb,.72));
+    }
 
-  function drawLandscape(horizon, sunsetGlow) {
-    const nightAmount = smoothstep(0.28, 0.52, currentProgress);
-    const farColor = mixColor([174, 123, 131], [36, 47, 68], nightAmount);
-    const middleColor = mixColor([139, 91, 101], [23, 35, 54], nightAmount);
-    const nearColor = mixColor([91, 67, 78], [11, 21, 36], nightAmount);
+    if(p>.001){
+      const s=sky(p),hor=s[1],g=x.createLinearGradient(0,0,0,H);
+      g.addColorStop(0,rgb(s[0]));g.addColorStop(1,rgb(hor));
+      x.fillStyle=g;x.fillRect(0,0,W,H);
 
-    function drawRidge(points, color) {
-      const gradient = context.createLinearGradient(0, horizon - height * 0.24, 0, height);
-      gradient.addColorStop(0, rgbaString(color, 0.82));
-      gradient.addColorStop(1, rgbaString(color, 1));
-      context.beginPath();
-      context.moveTo(width * points[0][0], horizon + height * points[0][1]);
-      for (let index = 1; index < points.length - 1; index += 1) {
-        const [x, y] = points[index];
-        const [nextX, nextY] = points[index + 1];
-        context.quadraticCurveTo(
-          width * x,
-          horizon + height * y,
-          width * (x + nextX) / 2,
-          horizon + height * (y + nextY) / 2
-        );
+      /* stars */
+      const sa=sm(.6,.85,p);
+      if(sa>.01)for(const st of stars){
+        const a=sa*(RM?.8:.55+.45*Math.sin(t*st.sp+st.ph));
+        x.fillStyle='rgba(255,255,255,'+a.toFixed(3)+')';x.beginPath();x.arc(st.x*W,st.y*H,st.r,0,6.2832);x.fill();
       }
-      const lastPoint = points[points.length - 1];
-      context.lineTo(width * lastPoint[0], horizon + height * lastPoint[1]);
-      context.lineTo(width, height);
-      context.lineTo(0, height);
-      context.closePath();
-      context.fillStyle = gradient;
-      context.fill();
-    }
 
-    drawRidge([
-      [0, 0.12], [0.12, 0.08], [0.23, 0.1], [0.34, -0.02], [0.45, 0.08],
-      [0.57, 0.01], [0.7, 0.09], [0.84, -0.075], [0.94, 0.07], [1, 0.11]
-    ], farColor);
-    drawRidge([
-      [0, 0.2], [0.12, 0.13], [0.23, 0.19], [0.35, 0.1], [0.47, 0.17],
-      [0.59, 0.07], [0.71, 0.16], [0.83, 0.09], [0.93, 0.16], [1, 0.08]
-    ], middleColor);
+      /* clouds (warm at sunset, dark at night) */
+      const ca=sm(.03,.12,p)*(1-.7*sm(.6,.85,p));
+      if(ca>.01)for(const cl of clouds){
+        const cx=((cl.x*(W+300)+t*cl.v*9)%(W+300))-150;
+        cloud(cx,cl.y*H,cl.s*(W<700?.7:1),mix([255,255,255],hor,.45+.4*sm(.5,.8,p)),.55*ca);
+      }
 
-    const foothillGradient = context.createLinearGradient(0, horizon + height * 0.14, 0, height);
-    foothillGradient.addColorStop(0, rgbaString(nearColor, 0.9));
-    foothillGradient.addColorStop(1, rgbaString(nearColor, 1));
-    context.fillStyle = foothillGradient;
-    context.beginPath();
-    context.moveTo(0, horizon + height * 0.2);
-    context.lineTo(0, height);
-    context.lineTo(width * 0.4, height);
-    context.bezierCurveTo(width * 0.32, height * 0.92, width * 0.26, height * 0.82, width * 0.15, height * 0.76);
-    context.bezierCurveTo(width * 0.09, height * 0.72, width * 0.04, height * 0.69, 0, height * 0.66);
-    context.closePath();
-    context.fill();
-    context.beginPath();
-    context.moveTo(width, horizon + height * 0.18);
-    context.lineTo(width, height);
-    context.lineTo(width * 0.67, height);
-    context.bezierCurveTo(width * 0.74, height * 0.92, width * 0.79, height * 0.82, width * 0.9, height * 0.75);
-    context.bezierCurveTo(width * 0.95, height * 0.71, width * 0.98, height * 0.68, width, height * 0.65);
-    context.closePath();
-    context.fill();
+      /* sun and moon positions (they sit behind the mountains) */
+      const sf=sm(.06,.52,p),sunA=sm(0,.07,p)*(1-sm(.5,.58,p));
+      const R=Math.min(W,H)*.085*(1+.35*sm(.2,.5,p)),sx=W*(.6-.05*sf),sy=H*(.2+.7*sf);
+      const sunCol=sm(.2,.5,p)<.5?mix([255,210,63],[255,138,42],sm(.1,.4,p)):mix([255,138,42],[255,95,168],sm(.4,.52,p));
+      if(sunA>.01){glow(sx,sy,R*3.4,sunCol,.38*sunA);x.fillStyle=rgb(sunCol,sunA);x.beginPath();x.arc(sx,sy,R,0,6.2832);x.fill()}
+      const ma=sm(.58,.72,p),mp=sm(.58,.95,p),mx=W*.38,my=H*(1.0-.8*mp),MR=Math.min(W,H)*.055;
+      if(ma>.01){
+        glow(mx,my,MR*3.2,[255,246,214],.22*ma);
+        x.fillStyle=rgb([255,246,214],ma);x.beginPath();x.arc(mx,my,MR,0,6.2832);x.fill();
+        x.fillStyle='rgba(180,170,140,'+(.28*ma).toFixed(3)+')';
+        [[-.3,-.2,.22],[.25,.15,.3],[-.1,.4,.15]].forEach(q=>{x.beginPath();x.arc(mx+q[0]*MR,my+q[1]*MR,q[2]*MR,0,6.2832);x.fill()});
+      }
 
-    context.beginPath();
-    context.moveTo(width * 0.575, horizon + height * 0.015);
-    context.bezierCurveTo(width * 0.56, height * 0.62, width * 0.47, height * 0.68, width * 0.51, height * 0.75);
-    context.bezierCurveTo(width * 0.56, height * 0.84, width * 0.49, height * 0.93, width * 0.41, height * 1.04);
-    context.lineTo(width * 0.63, height * 1.04);
-    context.bezierCurveTo(width * 0.57, height * 0.93, width * 0.67, height * 0.84, width * 0.62, height * 0.75);
-    context.bezierCurveTo(width * 0.56, height * 0.68, width * 0.68, height * 0.61, width * 0.62, horizon + height * 0.015);
-    context.closePath();
-    const water = context.createLinearGradient(0, horizon, 0, height);
-    water.addColorStop(0, rgbaString(mixColor([221, 154, 145], [62, 67, 91], nightAmount), 0.9));
-    water.addColorStop(0.4, rgbaString(mixColor([106, 130, 145], [34, 52, 75], nightAmount), 0.96));
-    water.addColorStop(1, rgbaString(mixColor([41, 77, 95], [9, 24, 42], nightAmount), 1));
-    context.fillStyle = water;
-    context.fill();
-    context.save();
-    context.clip();
+      /* birds at day and sunset */
+      const ba=sm(.04,.14,p)*(1-sm(.42,.56,p));
+      if(ba>.01)for(const b of birds){
+        const bx=((b.x*(W+100)+t*b.v*22)%(W+100))-50,by=H*(.14+b.y*.2)+Math.sin(t*b.f*2)*8,fl=RM?2:Math.sin(t*7+b.ph)*3;
+        x.strokeStyle='rgba(60,45,80,'+(.55*ba).toFixed(3)+')';x.lineWidth=1.6;x.beginPath();
+        x.moveTo(bx-9,by-fl);x.quadraticCurveTo(bx-4,by-5+fl,bx,by);x.quadraticCurveTo(bx+4,by-5+fl,bx+9,by-fl);x.stroke();
+      }
 
-    const reflection = mixColor([255, 210, 178], [133, 153, 182], nightAmount);
-    const glimmer = context.createLinearGradient(0, horizon, 0, height);
-    glimmer.addColorStop(0, rgbaString(reflection, 0.2 * (1 - nightAmount) + 0.035));
-    glimmer.addColorStop(0.48, rgbaString(reflection, 0.11 * (1 - nightAmount) + 0.025));
-    glimmer.addColorStop(1, rgbaString(reflection, 0));
-    context.beginPath();
-    context.moveTo(width * 0.6, horizon + height * 0.025);
-    context.bezierCurveTo(width * 0.59, height * 0.63, width * 0.53, height * 0.69, width * 0.56, height * 0.76);
-    context.bezierCurveTo(width * 0.59, height * 0.85, width * 0.54, height * 0.93, width * 0.52, height);
-    context.strokeStyle = glimmer;
-    context.lineWidth = width * 0.022;
-    context.lineCap = 'round';
-    context.stroke();
+      /* ---- landscape ---- */
+      const la=sm(.05,.2,p);
+      if(la>.005){
+        x.globalAlpha=la;
+        const dark=mix([150,130,175],[8,10,28],sm(.5,.72,p));
+        const snowCol=mix(mix([255,252,248],hor,.25),[170,180,230],sm(.55,.85,p));
+        const f=[.28,.46,.62],nt=sm(.62,.85,p),NM=[[46,48,104],[34,36,82],[24,26,60]],treeCol=mix(mix(hor,dark,.86),[14,16,38],nt);
 
-    for (let index = 0; index < 12; index += 1) {
-      const progress = 0.08 + index * 0.055;
-      const y = horizon + height * progress;
-      const centerX = width * (0.59 - 0.08 * Math.sin(progress * 7));
-      const halfWidth = width * (0.004 + progress * 0.05) * (index % 3 === 0 ? 1.35 : 1);
-      context.beginPath();
-      context.moveTo(centerX - halfWidth, y);
-      context.quadraticCurveTo(centerX, y + height * 0.006, centerX + halfWidth, y);
-      context.strokeStyle = rgbaString(reflection, 0.06 + sunsetGlow * 0.14);
-      context.lineWidth = 1 + progress * 3;
-      context.stroke();
-    }
-    context.restore();
+        LY.forEach((l,i)=>{
+          const sh=p*l.off*12,col=mix(mix(hor,dark,f[i]),NM[i],nt),snowLine=H*(l.b-l.a*.58);
+          x.fillStyle=rgb(col);x.beginPath();x.moveTo(0,H);
+          for(let px=0;px<=W+4;px+=4)x.lineTo(px,ridge(px+sh,H*l.b,H*l.a,l.k1,l.k2,l.p1,l.p2));
+          x.lineTo(W,H);x.closePath();x.fill();
+          if(l.snow){
+            x.fillStyle=rgb(snowCol,.92*(1-.4*nt));
+            let run=[];
+            const flush=()=>{
+              if(run.length>1){
+                x.beginPath();x.moveTo(run[0][0],run[0][1]);
+                for(let k=1;k<run.length;k++)x.lineTo(run[k][0],run[k][1]);
+                for(let k=run.length-1;k>=0;k--){
+                  const r=run[k],e=Math.min(1,(k+1)/3,(run.length-k)/3);
+                  x.lineTo(r[0],r[1]+(snowLine-r[1])*.5*e*(.75+.25*Math.sin((r[0]+sh)*.11)));
+                }
+                x.closePath();x.fill();
+              }
+              run=[];
+            };
+            for(let px=0;px<=W+4;px+=3){
+              const y=ridge(px+sh,H*l.b,H*l.a,l.k1,l.k2,l.p1,l.p2);
+              if(y<snowLine)run.push([px,y]);else flush();
+            }
+            flush();
+          }
+          if(l.trees){
+            for(let wx=Math.floor(sh/12)*12;wx<=sh+W+12;wx+=12){
+              const hh=Math.abs(Math.sin(wx*12.9898)*43758.5453)%1;
+              pine(wx-sh,ridge(wx,H*l.b,H*l.a,l.k1,l.k2,l.p1,l.p2)+3,H*(.02+.024*hh),treeCol);
+            }
+          }
+          if(i<2){ /* atmospheric haze between layers */
+            const hz=x.createLinearGradient(0,H*.55,0,H*.9);
+            hz.addColorStop(0,rgb(hor,0));hz.addColorStop(1,rgb(hor,.3));
+            x.fillStyle=hz;x.fillRect(0,H*.55,W,H*.35);
+          }
+        });
 
-    const mistColor = mixColor([250, 244, 238], [19, 26, 43], nightAmount);
-    const mist = context.createLinearGradient(0, horizon - height * 0.04, 0, height);
-    mist.addColorStop(0, rgbaString(mistColor, 0.02));
-    mist.addColorStop(0.28, rgbaString(mistColor, 0.2));
-    mist.addColorStop(0.66, rgbaString(mistColor, 0.5));
-    mist.addColorStop(1, rgbaString(mistColor, 0.74));
-    context.fillStyle = mist;
-    context.fillRect(0, horizon - height * 0.04, width, height);
-  }
+        /* river */
+        const rt=H*.84;
+        const cx=y=>W*(.5+.06*Math.sin((y-rt)/H*10+.6));
+        const hw=y=>{const u=Math.max(0,(y-rt)/(H-rt));return W*(.012+.25*Math.pow(u,1.25))};
+        x.beginPath();
+        for(let y=rt,k=0;y<=H+4;y+=6,k++)k?x.lineTo(cx(y)-hw(y),y):x.moveTo(cx(y)-hw(y),y);
+        for(let y=H+4;y>=rt;y-=6)x.lineTo(cx(y)+hw(y),y);
+        x.closePath();
+        const rg=x.createLinearGradient(0,rt,0,H);
+        rg.addColorStop(0,rgb(mix(hor,[255,255,255],.12)));rg.addColorStop(1,rgb(mix(s[0],hor,.45)));
+        x.fillStyle=rg;x.fill();
+        x.save();x.clip();
+        /* sun and moon reflections */
+        [[sx,sunA,sunCol,R],[mx,ma*.8,[255,246,214],MR]].forEach(r=>{
+          if(r[1]<.02)return;
+          for(let y=rt;y<H;y+=5){
+            const u=(y-rt)/(H-rt),w=r[3]*(.35+u*1.5)*(.6+.4*Math.sin(y*.9+t*2));
+            x.fillStyle=rgb(r[2],r[1]*.55*(1-.4*u));
+            x.fillRect(r[0]-w/2+Math.sin(y*.07+t)*u*10,y,w,2+u*2);
+          }
+        });
+        /* ripples */
+        for(let k=0;k<22;k++){
+          const u=((k/22)+t*.015)%1,yy=rt+Math.pow(u,1.7)*(H-rt),len=10+u*90;
+          const xx=cx(yy)+(Math.sin(k*91.7)*.8)*hw(yy);
+          x.fillStyle='rgba(255,255,255,'+(.08+.14*u).toFixed(3)+')';x.fillRect(xx-len/2,yy,len,1+u*2);
+        }
+        x.restore();
 
-  function resizeSky() {
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
-    width = window.innerWidth;
-    height = window.innerHeight;
-    sky.width = Math.round(width * pixelRatio);
-    sky.height = Math.round(height * pixelRatio);
-    context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    updateProgress();
-  }
+        /* foreground pines on both banks */
+        [[.02,.24],[.07,.17],[.12,.21],[.17,.12],[.84,.13],[.89,.2],[.94,.15],[.99,.25]].forEach(q=>pine(W*q[0],H+8,H*q[1],mix(hor,dark,.92)));
 
-  function updateProgress() {
-    const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-    targetProgress = maxScroll > 0 ? clamp(window.scrollY / maxScroll, 0, 1) : 0;
-    requestRender();
-  }
+        x.globalAlpha=1;
 
-  function drawSky() {
-    const duskAmount = clamp(currentProgress / 0.28, 0, 1);
-    const nightAmount = clamp((currentProgress - 0.28) / 0.2, 0, 1);
-    const colors = currentProgress < 0.28
-      ? day.map((color, index) => mixColor(color, dusk[index], duskAmount))
-      : dusk.map((color, index) => mixColor(color, night[index], nightAmount));
-
-    const gradient = context.createLinearGradient(0, 0, 0, height);
-    gradient.addColorStop(0, colorString(colors[0]));
-    gradient.addColorStop(0.56, colorString(colors[1]));
-    gradient.addColorStop(1, colorString(colors[2]));
-    context.fillStyle = gradient;
-    context.fillRect(0, 0, width, height);
-
-    const horizon = height * 0.52;
-    const sunX = width * 0.64;
-    const sunRadius = clamp(width * 0.095, 58, 128);
-    const sunsetProgress = clamp(currentProgress / 0.48, 0, 1);
-    const sunY = horizon - sunRadius * 0.28 + sunsetProgress * sunRadius * 1.4;
-    const sunVisibility = 1 - smoothstep(horizon + sunRadius * 0.72, horizon + sunRadius * 1.12, sunY);
-    const sunsetGlow = Math.sin(Math.PI * clamp(currentProgress / 0.55, 0, 1));
-
-    if (sunVisibility > 0) {
-      const glow = context.createRadialGradient(sunX, sunY, sunRadius * 0.7, sunX, sunY, sunRadius * 3.5);
-      glow.addColorStop(0, `rgba(255, 146, 104, ${0.26 * sunVisibility})`);
-      glow.addColorStop(1, 'rgba(255, 130, 102, 0)');
-      context.fillStyle = glow;
-      context.fillRect(0, 0, width, height);
-
-      context.save();
-      context.beginPath();
-      context.arc(sunX, sunY, sunRadius, 0, Math.PI * 2);
-      context.clip();
-      context.beginPath();
-      context.rect(0, 0, width, horizon);
-      context.clip();
-      const sunGradient = context.createLinearGradient(0, sunY - sunRadius, 0, sunY + sunRadius);
-      sunGradient.addColorStop(0, '#ffe7a8');
-      sunGradient.addColorStop(0.56, '#ffb36f');
-      sunGradient.addColorStop(1, '#f27161');
-      context.fillStyle = sunGradient;
-      context.globalAlpha = sunVisibility;
-      context.fillRect(sunX - sunRadius, sunY - sunRadius, sunRadius * 2, sunRadius * 2);
-      const sunBands = [-0.28, 0.02, 0.31, 0.57];
-      sunBands.forEach((offset, index) => {
-        const bandY = sunY + offset * sunRadius;
-        const halfWidth = sunRadius * Math.sqrt(1 - offset * offset);
-        context.fillStyle = `rgba(116, 51, 65, ${0.11 + index * 0.025})`;
-        context.fillRect(sunX - halfWidth, bandY, halfWidth * 2, index === 3 ? 4 : 2);
-      });
-      context.globalAlpha = 1;
-      context.restore();
-    }
-
-    const horizonGlow = context.createLinearGradient(0, horizon - 72, 0, horizon + 34);
-    horizonGlow.addColorStop(0, 'rgba(255, 170, 125, 0)');
-    horizonGlow.addColorStop(0.72, `rgba(255, 142, 111, ${0.18 * sunsetGlow})`);
-    horizonGlow.addColorStop(1, 'rgba(255, 142, 111, 0)');
-    context.fillStyle = horizonGlow;
-    context.fillRect(0, horizon - 72, width, 106);
-    const horizonTint = mixColor([156, 82, 77], [214, 194, 193], currentProgress);
-    const horizonLine = context.createLinearGradient(0, 0, width, 0);
-    horizonLine.addColorStop(0, `rgba(${horizonTint.join(',')}, 0)`);
-    horizonLine.addColorStop(0.42, `rgba(${horizonTint.join(',')}, ${0.12 * sunsetGlow})`);
-    horizonLine.addColorStop(0.64, `rgba(${horizonTint.join(',')}, ${0.58 * sunsetGlow})`);
-    horizonLine.addColorStop(0.84, `rgba(${horizonTint.join(',')}, ${0.1 * sunsetGlow})`);
-    horizonLine.addColorStop(1, `rgba(${horizonTint.join(',')}, 0)`);
-    context.beginPath();
-    context.moveTo(0, horizon);
-    context.lineTo(width, horizon);
-    context.strokeStyle = horizonLine;
-    context.lineWidth = 1.5;
-    context.stroke();
-    drawLandscape(horizon, sunsetGlow);
-
-    const starVisibility = smoothstep(0.72, 0.98, currentProgress) * 0.58;
-    if (starVisibility > 0) {
-      context.fillStyle = `rgba(255, 244, 224, ${starVisibility})`;
-      for (const star of stars) {
-        context.beginPath();
-        context.arc(star.x * width, star.y * height, star.radius, 0, Math.PI * 2);
-        context.fill();
+        /* fireflies by the river at night */
+        const fa=sm(.72,.9,p);
+        if(fa>.01)for(const fl of flies){
+          const fx=fl.x*W+Math.sin(t*fl.sp+fl.ph)*16,fy=fl.y*H+Math.cos(t*fl.sp*.8+fl.ph)*8;
+          glow(fx,fy,7,[220,255,150],fa*(.35+.65*Math.max(0,Math.sin(t*fl.sp*2+fl.ph))));
+        }
       }
     }
+    requestAnimationFrame(frame);
   }
-
-  function render() {
-    frame = 0;
-    if (motionPreference.matches) {
-      currentProgress = targetProgress;
-    } else {
-      currentProgress += (targetProgress - currentProgress) * 0.09;
-    }
-    document.body.classList.toggle('is-night', currentProgress >= 0.48);
-    drawSky();
-
-    if (Math.abs(targetProgress - currentProgress) > 0.001) frame = requestAnimationFrame(render);
-  }
-
-  function requestRender() {
-    if (!frame) frame = requestAnimationFrame(render);
-  }
-
-  window.addEventListener('scroll', updateProgress, { passive: true });
-  window.addEventListener('resize', resizeSky);
-  if (motionPreference.addEventListener) motionPreference.addEventListener('change', requestRender);
-  else motionPreference.addListener(requestRender);
-  resizeSky();
+  requestAnimationFrame(frame);
 })();
 </script>
 </body>
